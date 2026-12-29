@@ -9,6 +9,8 @@
 #endif
 
 #include <boost/algorithm/string/split.hpp>
+#include <chrono>
+#include "core/core.h"
 #include "common/frame_stats.h"
 #include "common/game_ids.h"
 #include "common/fs/path_util.h"
