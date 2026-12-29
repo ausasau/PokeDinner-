@@ -4,6 +4,8 @@
 #include "common/frame_stats.h"
 #include "common/game_ids.h"
 #include "core/hle/kernel/k_process.h"
+#include <chrono>
+#include "core/core.h"
 #include "core/perf_stats.h"
 #include "performance_overlay.h"
 #include "ui_performance_overlay.h"
