@@ -1,0 +1,100 @@
+name: Raiders Linux build
+
+on:
+  push:
+    branches:
+      - raiders-dynamic-fps
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: raiders-linux-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Linux x86_64
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf g++ gcc git glslang-tools libglu1-mesa-dev libpulse-dev \
+            libudev-dev libvulkan-dev libxkbcommon-x11-0 mesa-common-dev \
+            nasm qt6-base-private-dev qt6-charts-dev qt6-tools-dev \
+            libavfilter-dev libavcodec-dev libswscale-dev pkg-config zlib1g-dev \
+            libva-dev libvdpau-dev spirv-tools spirv-headers libusb-1.0-0-dev \
+            libboost-dev libboost-fiber-dev libboost-context-dev libopus-dev \
+            libasound2-dev libdrm-dev libx11-dev libxext-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxi-dev libxkbcommon-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install CMake and Ninja
+        run: python -m pip install --upgrade cmake ninja
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtcharts
+          cache: true
+
+      - name: Cache CPM downloads
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-linux-${{ hashFiles('cpmfile.json', 'CMakeLists.txt', 'src/**/CMakeLists.txt') }}
+          restore-keys: |
+            cpm-linux-
+
+      - name: Configure
+        shell: bash
+        run: |
+          cmake -S . -B build/release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=OFF \
+            -DYUZU_TESTS=OFF \
+            -DYUZU_CMD=ON \
+            -DYUZU_ROOM=OFF \
+            -DYUZU_ROOM_STANDALONE=OFF \
+            -DYUZU_USE_BUNDLED_QT=OFF \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DYUZU_USE_BUNDLED_SDL3=ON \
+            -DVulkanHeaders_FORCE_BUNDLED=ON \
+            -DVulkanUtilityLibraries_FORCE_BUNDLED=ON \
+            -DENABLE_UPDATE_CHECKER=OFF \
+            -DUSE_DISCORD_PRESENCE=OFF \
+            -DENABLE_RESHADE=OFF
+
+      - name: Build GUI and CLI
+        run: cmake --build build/release --target yuzu yuzu-cmd --parallel 2
+
+      - name: Verify binaries
+        run: |
+          test -x build/release/bin/eglantine
+          test -x build/release/bin/eden-cli
+          ls -lh build/release/bin/eglantine build/release/bin/eden-cli
+
+      - name: Upload compiled binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: raiders-dynamic-fps-linux-${{ github.sha }}
+          path: |
+            build/release/bin/eglantine
+            build/release/bin/eden-cli
+            dist/nx2_switches.txt
+          if-no-files-found: error
+          retention-days: 7
