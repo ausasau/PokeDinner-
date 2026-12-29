@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "common/common_funcs.h"
+#include "common/game_ids.h"
 #include "common/hex_util.h"
 #include "common/logging.h"
 #include "common/lz4_compression.h"
@@ -216,6 +217,72 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
         image_size = static_cast<u32>(codeset.memory.size());
     }
 #endif
+
+    if (load_into_process && name == "main" &&
+        process.GetProgramId() == Common::GameIds::SplatoonRaidersProgramId) {
+        process.SetRaidersDynamicFpsPatchApplied(false);
+        if (Settings::values.raiders_dynamic_fps.GetValue() ||
+            Settings::values.raiders_30fps.GetValue()) {
+            constexpr std::array<u8, 0x20> BuildId{
+                0x66, 0x3C, 0x2E, 0x08, 0x7A, 0x08, 0x3F, 0x05, 0x30, 0x7F,
+                0x22, 0x9D, 0xFC, 0x40, 0x42, 0xD5, 0xBC, 0xC9, 0x06, 0xB6,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00};
+            struct HookSite {
+                u64 offset;
+                u32 original;
+                u32 replacement;
+            };
+            constexpr auto MakeSvc = [](u32 immediate) {
+                return 0xD4000001U | (immediate << 5);
+            };
+            constexpr std::array<HookSite, 6> Hooks{{
+                {0x31B8DCC, 0xD63F0100, MakeSvc(0xF100)},
+                {0x31BC0B0, 0x3941F008, MakeSvc(0xF101)},
+                {0x34E9600, 0xB9401016, MakeSvc(0xF102)},
+                {0x34E9004, 0xF9400C00, MakeSvc(0xF103)},
+                {0x11CB544, 0xB9404008, MakeSvc(0xF104)},
+                {0x31B8EC8, 0x943658B6, MakeSvc(0xF105)}
+            }};
+            const auto& text = nso_header.segments[0];
+            const u64 image_size = codeset.memory.size() - module_start;
+            const u8* const image = codeset.memory.data() + module_start;
+            const auto read_word = [image](u64 offset) {
+                u32 value{};
+                std::memcpy(&value, image + offset, sizeof(value));
+                return value;
+            };
+            const auto in_text = [&text](u64 offset) {
+                return text.size >= sizeof(u32) && offset >= text.location &&
+                       offset <= u64{text.location} + text.size - sizeof(u32);
+            };
+            bool supported = module_start == 0 && text.location == 0 &&
+                             image_size >= text.size &&
+                             std::equal(BuildId.begin(), BuildId.end(), nso_header.build_id.begin());
+            for (const auto& hook : Hooks) {
+                supported = supported && in_text(hook.offset) &&
+                            read_word(hook.offset) == hook.original;
+            }
+#ifdef HAS_NCE
+            supported = supported && patches == nullptr;
+#endif
+            if (supported) {
+                for (const auto& hook : Hooks) {
+                    std::memcpy(codeset.memory.data() + module_start + hook.offset,
+                                &hook.replacement, sizeof(hook.replacement));
+                }
+                process.SetRaidersDynamicFpsPatchApplied(
+                    true, load_base + module_start + text.location);
+                LOG_INFO(Loader,
+                         "Splatoon Raiders frame pacing / fixed 60 Hz simulation hooks installed "
+                         "for verified game update 1.1.0");
+            } else {
+                LOG_WARNING(Loader,
+                            "Splatoon Raiders FPS patch not applied: unsupported NSO build, "
+                            "CPU backend, or instruction fingerprints");
+            }
+        }
+    }
 
     // If we aren't actually loading (i.e. just computing the process code layout), we are done
     if (!load_into_process) {
