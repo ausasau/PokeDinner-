@@ -613,6 +613,10 @@ struct Values {
 
     SwitchableSetting<bool> barrier_feedback_loops{linkage, true, "barrier_feedback_loops",
                                                    Category::RendererAdvanced};
+    SwitchableSetting<bool> raiders_dynamic_fps{linkage, false, "raiders_dynamic_fps",
+                                                Category::RendererAdvanced};
+    SwitchableSetting<bool> raiders_30fps{linkage, false, "raiders_30fps",
+                                          Category::RendererAdvanced};
 
     SwitchableSetting<bool> enable_buffer_history{linkage,
                                                   false,
