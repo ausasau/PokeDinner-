@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "common/alignment.h"
+#include "common/game_ids.h"
 #include "common/div_ceil.h"
 #include "common/settings.h"
 #include "common/thread.h"
@@ -1024,8 +1025,14 @@ private:
             const char* value = std::getenv("EDEN_NX2_FRAMES_AHEAD");
             return value == nullptr || value[0] != '0';
         }();
+        const auto* const process = system.ApplicationProcess();
+        const bool raiders_dynamic =
+            process != nullptr &&
+            process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
+            process->IsRaidersDynamicFpsPatchApplied();
+        const bool use_frames_ahead = frames_ahead && !raiders_dynamic;
         const auto entered = std::chrono::steady_clock::now();
-        if (frames_ahead) {
+        if (use_frames_ahead) {
             LOG_DEBUG(Service, "nx2:vi2 present #{} fence ({}, {:#x}), waiting for ({}, {:#x}); now {:#x}",
                       m_presents, ~w[22], w[24], m_previous_fence_id, m_previous_fence_value,
                       ~w[22] < 192 ? system.Host1x().GetSyncpointManager().GetGuestSyncpointValue(~w[22]) : 0U);
@@ -1096,10 +1103,20 @@ private:
     std::chrono::steady_clock::time_point m_next_vblank{};
 
     void PaceToVblank() {
-        if (!Settings::values.use_speed_limit.GetValue() || Settings::SpeedLimit() == 0) {
+        const auto* const process = system.ApplicationProcess();
+        const bool force_raiders_30 =
+            process != nullptr &&
+            process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
+            process->IsRaidersDynamicFpsPatchApplied() &&
+            Settings::values.raiders_30fps.GetValue();
+        if (!force_raiders_30 &&
+            (!Settings::values.use_speed_limit.GetValue() || Settings::SpeedLimit() == 0)) {
             return;
         }
-        const auto interval = std::chrono::nanoseconds{100'000'000'000LL / 60 / Settings::SpeedLimit()};
+        const auto interval = force_raiders_30
+                                  ? std::chrono::nanoseconds{1'000'000'000LL / 30}
+                                  : std::chrono::nanoseconds{100'000'000'000LL / 60 /
+                                                             Settings::SpeedLimit()};
         const auto now = std::chrono::steady_clock::now();
         if (now > m_next_vblank + interval) {
             // Running slower than 60 fps: show at once and don't bank the lost time.
