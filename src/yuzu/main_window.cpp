@@ -9,8 +9,11 @@
 #endif
 
 #include <boost/algorithm/string/split.hpp>
+#include "common/frame_stats.h"
+#include "common/game_ids.h"
 #include "common/fs/path_util.h"
 #include "common/settings.h"
+#include "core/hle/kernel/k_process.h"
 #include "common/settings_enums.h"
 #include "frontend_common/settings_generator.h"
 #include "render/performance_overlay.h"
@@ -4233,7 +4236,15 @@ void MainWindow::UpdateStatusBar() {
         emu_speed_label->setText(tr("Speed: %1%").arg(results.emulation_speed * 100.0, 0, 'f', 0));
     }
 
-    QString fpsText = tr("Game: %1 FPS").arg(std::round(results.average_game_fps), 0, 'f', 0);
+    const auto* const process = QtCommon::system->ApplicationProcess();
+    QString fpsText;
+    if (process != nullptr &&
+        process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId) {
+        const double present_rate = Common::FrameStats::HostPresentRate(std::chrono::seconds{1});
+        fpsText = tr("Present: %1 FPS").arg(std::round(present_rate), 0, 'f', 0);
+    } else {
+        fpsText = tr("Game: %1 FPS").arg(std::round(results.average_game_fps), 0, 'f', 0);
+    }
     if (!m_fpsSuffix.isEmpty())
         fpsText = fpsText % QStringLiteral(" (%1)").arg(m_fpsSuffix);
 
