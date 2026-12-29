@@ -246,7 +246,7 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
                 {0x31B8EC8, 0x943658B6, MakeSvc(0xF105)}
             }};
             const auto& text = nso_header.segments[0];
-            const u64 image_size = codeset.memory.size() - module_start;
+            const u64 module_image_size = codeset.memory.size() - module_start;
             const u8* const image = codeset.memory.data() + module_start;
             const auto read_word = [image](u64 offset) {
                 u32 value{};
@@ -258,7 +258,7 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
                        offset <= u64{text.location} + text.size - sizeof(u32);
             };
             bool supported = module_start == 0 && text.location == 0 &&
-                             image_size >= text.size &&
+                             module_image_size >= text.size &&
                              std::equal(BuildId.begin(), BuildId.end(), nso_header.build_id.begin());
             for (const auto& hook : Hooks) {
                 supported = supported && in_text(hook.offset) &&
