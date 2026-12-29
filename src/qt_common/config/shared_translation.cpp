@@ -275,6 +275,16 @@ std::unique_ptr<TranslationMap> InitializeTranslations(QObject* parent) {
               "unlocked."));
     INSERT(Settings, barrier_feedback_loops, tr("Barrier feedback loops"),
            tr("Improves rendering of transparency effects in specific games."));
+    INSERT(Settings, raiders_dynamic_fps, tr("Splatoon Raiders: Dynamic FPS (experimental)"),
+           tr("Keeps the game's simulation at 60 updates per second independently of presentation. "
+              "Use Limit Speed Percent to choose 30, 60 or 120 FPS, or disable it for uncapped "
+              "presentation. Below 60 FPS, the emulator catches up with multiple simulation updates; "
+              "above 60 FPS, some frames render without advancing game logic. Requires game update "
+              "1.1.0 and the Dynarmic CPU backend. Restart the game after changing this option."));
+    INSERT(Settings, raiders_30fps, tr("Splatoon Raiders: Force 30 FPS"),
+           tr("Paces presentation at 30 FPS while retaining the game's 60 Hz simulation. "
+              "Takes priority over the general speed limit. Requires game update 1.1.0 and the "
+              "Dynarmic CPU backend. Restart the game after changing this option."));
     INSERT(Settings, enable_buffer_history, tr("Enable buffer history"),
            tr("Enables access to previous buffer states.\nThis option may improve rendering "
               "quality and performance consistency in some games."));
