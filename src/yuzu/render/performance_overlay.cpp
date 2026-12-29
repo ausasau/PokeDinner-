@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "common/frame_stats.h"
+#include "common/game_ids.h"
+#include "core/hle/kernel/k_process.h"
 #include "core/perf_stats.h"
 #include "performance_overlay.h"
 #include "ui_performance_overlay.h"
@@ -96,6 +99,12 @@ void PerformanceOverlay::resetPosition(const QPoint& _) {
 void PerformanceOverlay::updateStats(const Core::PerfStatsResults& results,
                                      const VideoCore::ShaderNotify& shaders) {
     auto fps = results.average_game_fps;
+    const auto* const process =
+        QtCommon::system != nullptr ? QtCommon::system->ApplicationProcess() : nullptr;
+    if (process != nullptr &&
+        process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId) {
+        fps = Common::FrameStats::HostPresentRate(std::chrono::seconds{1});
+    }
     if (!std::isnan(fps)) {
         // don't sample measurements < 3 fps because they are probably outliers or freezes
         static constexpr double FPS_SAMPLE_THRESHOLD = 3.0;
