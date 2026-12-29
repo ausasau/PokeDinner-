@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <map>
 
 #include "core/arm/arm_interface.h"
@@ -54,6 +55,27 @@ public:
     };
 
     using ThreadList = Common::IntrusiveListMemberTraits<&KThread::m_process_list_node>::ListType;
+
+    struct RaidersDynamicFpsState {
+        std::atomic<u32> phase{};
+        std::atomic<bool> draw_only{};
+        u64 main_base{};
+        bool frame_active{};
+        u64 calc_address{};
+        u64 frame_object{};
+        u32 calls_remaining{};
+        u32 total_calls{};
+        u32 call_index{};
+        u64 last_frame_ns{};
+        s64 debt_ns{};
+        u32 slow_frames{};
+        u64 consumed_event{};
+        bool wait_pending{};
+        bool procframe_wait_active{};
+        u64 report_start_ns{};
+        u64 report_frames{};
+        u64 report_ticks{};
+    };
 
     static constexpr size_t AslrAlignment = 2_MiB;
 
@@ -119,6 +141,8 @@ private:
     u64 m_process_id{};
 
     std::atomic<s64> m_cpu_time{};
+    std::atomic_bool m_raiders_dynamic_fps_patch_applied{};
+    RaidersDynamicFpsState m_raiders_dynamic_fps_state{};
     std::atomic<s64> m_num_process_switches{};
     std::atomic<s64> m_num_thread_switches{};
     std::atomic<s64> m_num_fpu_switches{};
@@ -180,6 +204,37 @@ public:
 
     u64 GetProgramId() const {
         return m_program_id;
+    }
+
+    bool IsRaidersDynamicFpsPatchApplied() const {
+        return m_raiders_dynamic_fps_patch_applied.load(std::memory_order_acquire);
+    }
+
+    RaidersDynamicFpsState& GetRaidersDynamicFpsState() {
+        return m_raiders_dynamic_fps_state;
+    }
+
+    void SetRaidersDynamicFpsPatchApplied(bool applied, u64 main_base = 0) {
+        auto& state = m_raiders_dynamic_fps_state;
+        state.phase.store(0, std::memory_order_relaxed);
+        state.draw_only.store(false, std::memory_order_relaxed);
+        state.main_base = main_base;
+        state.frame_active = false;
+        state.calc_address = 0;
+        state.frame_object = 0;
+        state.calls_remaining = 0;
+        state.total_calls = 0;
+        state.call_index = 0;
+        state.last_frame_ns = 0;
+        state.debt_ns = 0;
+        state.slow_frames = 0;
+        state.consumed_event = 0;
+        state.wait_pending = false;
+        state.procframe_wait_active = false;
+        state.report_start_ns = 0;
+        state.report_frames = 0;
+        state.report_ticks = 0;
+        m_raiders_dynamic_fps_patch_applied.store(applied, std::memory_order_release);
     }
 
     u64 GetProcessId() const {
