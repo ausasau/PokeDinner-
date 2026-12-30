@@ -109,10 +109,15 @@ jobs:
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
           export OUTPUT="Eglantine-${GITHUB_SHA}-linux-x86_64.AppImage"
 
+          # linuxdeploy does not support --add-file. Seed the AppDir directly
+          # so the emulator's auxiliary Switch 2 config ships with the bundle.
+          test -f build/release/bin/nx2_switches.txt
+          mkdir -p AppDir/usr/bin
+          install -m 0644 build/release/bin/nx2_switches.txt AppDir/usr/bin/nx2_switches.txt
+
           "$tools/linuxdeploy-x86_64.AppImage" --appdir AppDir \
             --executable build/release/bin/eglantine \
             --executable build/release/bin/eden-cli \
-            --add-file build/release/bin/nx2_switches.txt usr/bin/nx2_switches.txt \
             --desktop-file dist/dev.eden_emu.eden.desktop \
             --icon-file dist/Eglantine.png \
             --plugin qt \
