@@ -88,13 +88,45 @@ jobs:
           test -x build/release/bin/eden-cli
           ls -lh build/release/bin/eglantine build/release/bin/eden-cli
 
-      - name: Upload compiled binaries
+      - name: Package Linux AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
+            libxcb-xkb1
+
+          tools="$RUNNER_TEMP/linuxdeploy"
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/linuxdeploy-x86_64.AppImage" \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o "$tools/linuxdeploy-plugin-qt-x86_64.AppImage" \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x "$tools"/*.AppImage
+
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export OUTPUT="Eglantine-${GITHUB_SHA}-linux-x86_64.AppImage"
+
+          "$tools/linuxdeploy-x86_64.AppImage" --appdir AppDir \
+            --executable build/release/bin/eglantine \
+            --executable build/release/bin/eden-cli \
+            --add-file build/release/bin/nx2_switches.txt usr/bin/nx2_switches.txt \
+            --desktop-file dist/dev.eden_emu.eden.desktop \
+            --icon-file dist/Eglantine.png \
+            --plugin qt \
+            --output appimage
+
+          test -s "$OUTPUT"
+          chmod +x "$OUTPUT"
+          ls -lh "$OUTPUT"
+
+      - name: Upload AppImage
         uses: actions/upload-artifact@v4
         with:
-          name: raiders-dynamic-fps-linux-${{ github.sha }}
-          path: |
-            build/release/bin/eglantine
-            build/release/bin/eden-cli
-            dist/nx2_switches.txt
+          name: raiders-dynamic-fps-appimage-${{ github.sha }}
+          path: Eglantine-${{ github.sha }}-linux-x86_64.AppImage
           if-no-files-found: error
+          compression-level: 0
           retention-days: 7
